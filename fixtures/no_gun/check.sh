@@ -23,6 +23,7 @@ for build in ${@:-$builds}; do
 
   # A path dep can keep a stale build, so every run starts from a clean one.
   rm -rf _build
+  rm -f mix.lock
   mix deps.get
   mix deps.compile
 
