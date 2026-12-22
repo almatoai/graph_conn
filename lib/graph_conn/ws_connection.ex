@@ -172,7 +172,7 @@ defmodule GraphConn.WsConnection do
     receive_text = fn ->
       measurements = %{time: DateTime.utc_now(), bytes: byte_size(text)}
       :ok = Instrumenter.execute(:ws_received_bytes, measurements, %{node: Node.self()})
-      msg = Jason.decode!(text)
+      msg = Jason.decode!(text, strings: :copy)
 
       log = fn ->
         summary = FrameSummary.summarize(msg)
@@ -180,6 +180,8 @@ defmodule GraphConn.WsConnection do
       end
 
       Logger.debug(log)
+      # A handler that blocks would otherwise keep the decode's garbage and the raw frame.
+      :erlang.garbage_collect()
       _handle_message(msg, state, ws_connection)
     end
 
