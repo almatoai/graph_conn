@@ -23,6 +23,8 @@ for build in ${@:-$builds}; do
 
   # A path dep can keep a stale build, so every run starts from a clean one.
   rm -rf _build
+  # A leftover lock pins old versions; resolve fresh from mix.exs, as a consumer does.
+  rm -f mix.lock
   mix deps.get
   mix deps.compile
 
