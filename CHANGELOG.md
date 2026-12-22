@@ -4,6 +4,11 @@
 
 # 1.13.2 <a id="1132"></a>
 
+## Fixes
+
+- A `handle_message/3` that blocks on an incoming WebSocket message no longer keeps the raw frame
+  and its decoding garbage in memory; it holds only the decoded message.
+
 ## Maintenance
 
 - Tested on Elixir 1.20.5 / OTP 29.2.1 with gun 2.9, finch 0.25 and mint 1.12.
