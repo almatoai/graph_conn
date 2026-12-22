@@ -11,7 +11,7 @@ defmodule GraphConn.MixProject do
 
     [
       app: :graph_conn,
-      version: "1.13.1",
+      version: "1.13.2",
       elixir: "~> 1.17",
       start_permanent: true,
       test_coverage: [tool: ExCoveralls],
@@ -96,8 +96,8 @@ defmodule GraphConn.MixProject do
 
   # Ignored advisories.
   #   GHSA-w4f7-4cxr-rv3c — self-inconsistent for gun: affected `< 2.4.0`, yet "patched" in
-  #   2.16.0, which is cowboy's fix and no gun version, so OSV and mix_audit flag gun 2.8.0.
-  #   The real flaw is in cowlib, fixed in the locked 2.22.0.
+  #   2.16.0, which is cowboy's fix and no gun version, so OSV and mix_audit flag every gun.
+  #   The real flaw is in cowlib, fixed in cowlib 2.22.0 and later.
   @ignored_advisories "GHSA-w4f7-4cxr-rv3c"
 
   # `bless` is an alias (not a Mix.Task module) so the opinionated checks below
