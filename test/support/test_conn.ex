@@ -21,6 +21,15 @@ defmodule GraphConn.TestConn do
 
   @impl GraphConn
   @spec handle_message(from_api :: atom(), msg :: term(), internal_state :: map()) :: term()
+  def handle_message(from_api, %{"type" => "block"} = msg, %{forward_to: test_pid}) do
+    send(test_pid, {:blocked, from_api, msg, self()})
+
+    # Keeps the message live while blocked, as a handler waiting on a call with it would.
+    receive do
+      :release -> msg
+    end
+  end
+
   def handle_message(from_api, msg, %{forward_to: test_pid}) do
     send(test_pid, {:received_message, from_api, msg})
   end
