@@ -1,10 +1,21 @@
 name: Bless the code
 
 on:
-  push: {}
+  push:
+    branches:
+      - master
+    tags:
+      - "**"
   pull_request:
     branches:
       - master
+
+# A newer push to a PR cancels its older run. master and tag runs each get a group of their own,
+# so they are never cancelled or replaced.
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')) && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 env:
   MIX_ENV: test
 
@@ -19,11 +30,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Started first so it boots while the toolchain and deps are set up; --force-recreate,
+      # because a container reusing a stale squid.pid dies at once.
+      - name: Start the test proxy
+        run: docker compose -f docker-compose.test.yaml up -d --force-recreate
+
       - name: Determine the elixir version
-        run: echo "ELIXIR_VERSION=$(grep -h elixir .tool-versions | awk '{ print $2 }' | awk -F - '{print $1}')" >> $GITHUB_ENV
+        run: echo "ELIXIR_VERSION=$(grep -h elixir .tool-versions | awk '{ print $2 }' | awk -F - '{print $1}')" >> "$GITHUB_ENV"
 
       - name: Determine the otp version
-        run: echo "OTP_VERSION=$(grep -h erlang .tool-versions | awk '{ print $2 }')" >> $GITHUB_ENV
+        run: echo "OTP_VERSION=$(grep -h erlang .tool-versions | awk '{ print $2 }')" >> "$GITHUB_ENV"
 
       - name: Setup Elixir and Erlang versions
         uses: erlef/setup-beam@v1
@@ -55,9 +71,9 @@ jobs:
           mix local.hex --force
           mix deps.get
 
-      - name: Start the test proxy
+      - name: Wait for the test proxy
         run: |
-          docker compose -f docker-compose.test.yaml up -d --wait --wait-timeout=30 ||
+          docker compose -f docker-compose.test.yaml up -d --no-recreate --wait --wait-timeout=30 ||
             { docker compose -f docker-compose.test.yaml logs; exit 1; }
 
       - name: Full bless
@@ -65,6 +81,40 @@ jobs:
           REQUIRE_PROXY_TESTS: "true"
         run: mix bless
 
+  no_gun:
+    name: Build consumers without optional deps
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Determine the elixir version
+        run: echo "ELIXIR_VERSION=$(grep -h elixir .tool-versions | awk '{ print $2 }' | awk -F - '{print $1}')" >> "$GITHUB_ENV"
+
+      - name: Determine the otp version
+        run: echo "OTP_VERSION=$(grep -h erlang .tool-versions | awk '{ print $2 }')" >> "$GITHUB_ENV"
+
+      - name: Setup Elixir and Erlang versions
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      # check.sh wipes the fixture's _build and mix.lock before every build, so only its deps are worth
+      # caching, and they follow hex rather than a file: a key per run saves the latest set each time.
+      - name: Restore the fixture deps cache
+        uses: actions/cache@v6
+        with:
+          path: fixtures/no_gun/deps
+          key: ${{ runner.os }}-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-no_gun-deps-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-no_gun-deps-
+
+      - name: Install hex and rebar
+        run: |
+          mix local.rebar --force
+          mix local.hex --force
+
       - name: Build a consumer without gun
         run: mix no_gun
-
